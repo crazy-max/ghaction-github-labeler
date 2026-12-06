@@ -1,15 +1,37 @@
-import {describe, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest';
+import * as github from '@actions/github';
 import * as fs from 'fs';
 import * as path from 'path';
 
 import {Inputs} from '../src/context.js';
-import {Label, Labeler, LabelStatus} from '../src/labeler.js';
+import {Labeler, LabelStatus} from '../src/labeler.js';
 
 const fixturesDir = path.join(__dirname, 'fixtures');
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-vi.spyOn(Labeler.prototype as any, 'getRepoLabels').mockImplementation((): Promise<Label[]> => {
-  return <Promise<Label[]>>JSON.parse(fs.readFileSync(path.join(fixturesDir, 'repoLabels.json'), 'utf-8'));
+const {getRepoLabelsMock, getContentMock} = vi.hoisted(() => ({getRepoLabelsMock: vi.fn(), getContentMock: vi.fn()}));
+vi.mock('@actions/github', async importOriginal => ({
+  ...(await importOriginal<typeof import('@actions/github')>()),
+  getOctokit: () => ({paginate: getRepoLabelsMock, rest: {issues: {}, repos: {getContent: getContentMock}}})
+}));
+
+function fileResponse(content: string) {
+  return {data: {type: 'file', encoding: 'base64', content: Buffer.from(content).toString('base64')}};
+}
+
+function readLabelsFixture(repoPath: string): string {
+  const fixture = repoPath.split(/[\\/]/).pop();
+  return fs.readFileSync(path.join(fixturesDir, fixture), 'utf-8');
+}
+
+beforeEach(() => {
+  vi.stubEnv('GITHUB_REPOSITORY', 'crazy-max/ghaction-github-labeler');
+  getRepoLabelsMock.mockResolvedValue(JSON.parse(fs.readFileSync(path.join(fixturesDir, 'repoLabels.json'), 'utf-8')));
+  getContentMock.mockImplementation(async ({path}) => fileResponse(readLabelsFixture(path)));
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
 });
 
 const cases = [
@@ -17,7 +39,7 @@ const cases = [
     'labels.update.yml',
     {
       githubToken: 'n/a',
-      yamlFile: path.join(fixturesDir, 'labels.update.yml'),
+      yamlFile: 'tests/fixtures/labels.update.yml',
       skipDelete: true,
       dryRun: true,
       exclude: []
@@ -36,7 +58,7 @@ const cases = [
     'labels.exclude1.yml',
     {
       githubToken: 'n/a',
-      yamlFile: path.join(fixturesDir, 'labels.exclude1.yml'),
+      yamlFile: 'tests/fixtures/labels.exclude1.yml',
       skipDelete: true,
       dryRun: true,
       exclude: ['* d*', '*enhancement', '*fix']
@@ -55,7 +77,7 @@ const cases = [
     'labels.exclude2.yml',
     {
       githubToken: 'n/a',
-      yamlFile: path.join(fixturesDir, 'labels.exclude2.yml'),
+      yamlFile: 'tests/fixtures/labels.exclude2.yml',
       skipDelete: true,
       dryRun: true,
       exclude: ['*fix']
@@ -74,7 +96,7 @@ const cases = [
     'labels.hexcodes.yml',
     {
       githubToken: 'n/a',
-      yamlFile: path.join(fixturesDir, 'labels.hexcodes.yml'),
+      yamlFile: 'tests/fixtures/labels.hexcodes.yml',
       skipDelete: true,
       dryRun: true,
       exclude: []
@@ -93,7 +115,7 @@ const cases = [
     'labels.failsafe_schema.yml',
     {
       githubToken: 'n/a',
-      yamlFile: path.join(fixturesDir, 'labels.failsafe_schema.yml'),
+      yamlFile: 'tests/fixtures/labels.failsafe_schema.yml',
       skipDelete: true,
       dryRun: true,
       exclude: []
@@ -164,6 +186,59 @@ describe('run', () => {
     }
 
     expect(res).toEqual(expected);
-    expect(() => labeler.run()).not.toThrow();
+    await expect(labeler.run()).resolves.toBeUndefined();
+  });
+});
+
+describe('configuration loading', () => {
+  const inputs = {githubToken: 'n/a', yamlFile: 'labels.yml', skipDelete: false, dryRun: false, exclude: []};
+
+  test('rejects a blank config instead of deleting all labels', async () => {
+    getContentMock.mockResolvedValueOnce(fileResponse('# only a comment'));
+    await expect(new Labeler(inputs).run()).rejects.toThrow('input is empty');
+  });
+
+  test('reports missing config without waiting for a slow label listing', async () => {
+    let finishListing: (labels: []) => void;
+    getRepoLabelsMock.mockReturnValue(new Promise(resolve => (finishListing = resolve)));
+    getContentMock.mockRejectedValue({status: 404});
+    const labeler = new Labeler({...inputs, exclude: ['keep']});
+    try {
+      await expect(Promise.all([labeler.printRepoLabels(), labeler.labels])).rejects.toThrow('Cannot find YAML file');
+    } finally {
+      finishListing([]);
+    }
+  });
+
+  test('loads labels from the GitHub API when the YAML file is not checked out', async () => {
+    getRepoLabelsMock.mockResolvedValueOnce([]);
+    getContentMock.mockResolvedValueOnce(
+      fileResponse(`
+- name: api
+  color: "#123456"
+  description: from api
+`)
+    );
+
+    const labeler = new Labeler({
+      githubToken: 'n/a',
+      yamlFile: './.github/api-labels.yml',
+      skipDelete: true,
+      dryRun: true,
+      exclude: []
+    });
+
+    const labels = await labeler.labels;
+
+    expect(getContentMock).toHaveBeenCalledTimes(1);
+    expect(getContentMock).toHaveBeenCalledWith({owner: 'crazy-max', repo: 'ghaction-github-labeler', path: '.github/api-labels.yml', ref: github.context.sha});
+    expect(labels).toEqual([
+      expect.objectContaining({
+        name: 'api',
+        color: '123456',
+        description: 'from api',
+        ghaction_status: LabelStatus.Create
+      })
+    ]);
   });
 });

@@ -1,10 +1,8 @@
-import fs from 'fs';
-import path from 'path';
 import * as core from '@actions/core';
 
 export interface Inputs {
   githubToken: string;
-  yamlFile: fs.PathLike;
+  yamlFile: string;
   skipDelete: boolean;
   dryRun: boolean;
   exclude: string[];
@@ -13,7 +11,7 @@ export interface Inputs {
 export async function getInputs(): Promise<Inputs> {
   return {
     githubToken: core.getInput('github-token'),
-    yamlFile: path.join(core.getInput('yaml-file') || '.github/labels.yml'),
+    yamlFile: core.getInput('yaml-file') || '.github/labels.yml',
     skipDelete: core.getBooleanInput('skip-delete'),
     dryRun: core.getBooleanInput('dry-run'),
     exclude: await getInputList('exclude')
