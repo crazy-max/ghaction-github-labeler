@@ -7,8 +7,8 @@ branding:
   icon: 'tag'
 
 inputs:
-  yaml-file:
-    description: 'Repository path to YAML file containing labels definitions'
+  files:
+    description: 'Repository paths to label definition files, one per line'
     default: '.github/labels.yml'
     required: false
   skip-delete:

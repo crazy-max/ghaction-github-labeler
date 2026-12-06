@@ -14,46 +14,14 @@ GitHub Action to manage labels on GitHub (create/rename/update/delete) as code.
 ___
 
 * [Usage](#usage)
-  * [YAML configuration](#yaml-configuration)
   * [Workflow](#workflow)
+  * [YAML configuration](#yaml-configuration)
 * [Customizing](#customizing)
   * [inputs](#inputs)
 * [Contributing](#contributing)
 * [License](#license)
 
 ## Usage
-
-### YAML configuration
-
-In the repository where you want to perform this action, create the YAML file
-`.github/labels.yml` (you can also set a [custom filename](#customizing)) that
-looks like:
-
-```yaml
-- name: "bug"
-  color: "#d73a4a"
-  description: "Something isn't working"
-- name: "documentation"
-  color: "#0075ca"
-  description: "Improvements or additions to documentation"
-- name: "duplicate"
-  color: "#cfd8d7"
-  description: "This issue or pull request already exists"
-- name: "enhancement"
-  color: "#a22eef"
-- name: "wontfix_it"
-  color: "#000000"
-  description: "This will not be worked on"
-  from_name: "wontfix"
-```
-
-* `name`, `color` and `description` are the main [GitHub label fields](https://developer.github.com/v3/issues/labels/#parameters)
-* `description` can be omit if your want to keep the current one
-* `from_name` allow to rename a label from one currently available on your repository
-
-The action reads the label configuration from the workflow repository at the
-workflow SHA through the GitHub API. Use a repository-relative path with
-forward slashes and a token with `contents: read`. No checkout is required.
 
 ### Workflow
 
@@ -83,16 +51,36 @@ jobs:
         name: Run Labeler
         uses: crazy-max/ghaction-github-labeler@v6
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          yaml-file: .github/labels.yml
+          files: .github/labels.yml
           dry-run: ${{ github.event_name == 'pull_request' }}
           exclude: |
             help*
             *issue
 ```
 
-With this workflow, the YAML configuration above on a [fresh repository](samples/original.yml),
-this will:
+The action reads the label configuration from the workflow repository at the
+workflow SHA through the GitHub API. Use a repository-relative path with
+forward slashes and a token with `contents: read`. No checkout is required.
+
+Use `files` to list one or more paths, one per line. When using the workflow
+above, include each listed file in both the push and pull request path filters
+so editing any configuration file triggers synchronization.
+
+```yaml
+with:
+  files: |
+    .github/shared-labels.yml
+    .github/project-labels.yml
+```
+
+The action reads every listed file before changing any labels. Labels absent
+from the combined list are candidates for deletion. Each label name, including
+a rename source (`from_name`), may be claimed by only one definition. Conflict
+detection ignores case. Conflicts fail the run rather than letting file order
+decide which definition wins.
+
+Applying the [label configuration below](#yaml-configuration) to a
+[fresh repository](samples/original.yml) will:
 
 * Skip `bug` (because same `color` and `description`)
 * Skip `documentation` (because same `color` and `description`)
@@ -104,6 +92,34 @@ this will:
 * Delete `question`
 * Rename `wontfix` to `wontfix_it` and set `color` and `description`
 
+### YAML configuration
+
+In the repository where you want to perform this action, create the YAML file
+`.github/labels.yml` (you can also set a [custom filename](#customizing)) that
+looks like:
+
+```yaml
+- name: "bug"
+  color: "#d73a4a"
+  description: "Something isn't working"
+- name: "documentation"
+  color: "#0075ca"
+  description: "Improvements or additions to documentation"
+- name: "duplicate"
+  color: "#cfd8d7"
+  description: "This issue or pull request already exists"
+- name: "enhancement"
+  color: "#a22eef"
+- name: "wontfix_it"
+  color: "#000000"
+  description: "This will not be worked on"
+  from_name: "wontfix"
+```
+
+* `name`, `color` and `description` are the main [GitHub label fields](https://developer.github.com/v3/issues/labels/#parameters)
+* `description` can be omit if your want to keep the current one
+* `from_name` allow to rename a label from one currently available on your repository
+
 ## Customizing
 
 ### inputs
@@ -112,7 +128,7 @@ Following inputs can be used as `step.with` keys
 
 | Name          | Type   | Description                                                                                |
 |---------------|--------|--------------------------------------------------------------------------------------------|
-| `yaml-file`   | String | Repository path to YAML file containing labels definitions. (default `.github/labels.yml`) |
+| `files`       | List   | Repository paths to label definition files, one per line (default `.github/labels.yml`).   |
 | `skip-delete` | Bool   | If enabled, labels will not be deleted if not found in YAML file. (default `false`)        |
 | `dry-run`     | Bool   | If enabled, changes will not be applied. (default `false`)                                 |
 | `exclude`     | List   | Newline delimited list of labels pattern(s)/matcher to exclude                             |
