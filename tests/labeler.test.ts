@@ -193,6 +193,57 @@ describe('run', () => {
 describe('configuration loading', () => {
   const inputs = {githubToken: 'n/a', files: ['labels.yml'], skipDelete: false, dryRun: false, exclude: []};
 
+  test.each([
+    ['labels.defaults.yml', 'crazy-max', '.github', 'labels.defaults.yml'],
+    ['my-org/.github-private:.github/labels.defaults.yml', 'my-org', '.github-private', '.github/labels.defaults.yml'],
+    ['my-org/standards:labels:shared.yml', 'my-org', 'standards', 'labels:shared.yml']
+  ])('uses %s alone on the shared repository default branch', async (defaults, owner, repo, path) => {
+    getContentMock.mockResolvedValueOnce(fileResponse(readLabelsFixture('labels.defaults.yml')));
+    getRepoLabelsMock.mockResolvedValue([]);
+    const labels = await new Labeler({...inputs, files: [], defaults}).labels;
+    expect(labels.map(label => label.name)).toEqual(['shared', 'inherited']);
+    expect(getContentMock.mock.calls).toEqual([[{owner, repo, path, ref: undefined}]]);
+  });
+
+  test('applies local fields while keeping unmodified defaults and local-only labels', async () => {
+    getRepoLabelsMock.mockResolvedValue([]);
+    const labels = await new Labeler({...inputs, defaults: 'labels.defaults.yml', files: ['labels.override.yml']}).labels;
+    expect(labels).toHaveLength(3);
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({name: 'shared', color: 'abcdef', description: 'Project description'}),
+        expect.objectContaining({name: 'inherited', color: '123456'}),
+        expect.objectContaining({name: 'project', color: '654321'})
+      ])
+    );
+    expect(getContentMock).toHaveBeenCalledWith({...github.context.repo, path: 'labels.override.yml', ref: github.context.sha});
+  });
+
+  test('does not recreate a shared label renamed by the local config', async () => {
+    getRepoLabelsMock.mockResolvedValue([{name: 'renamed', color: 'abcdef'}]);
+    const labels = await new Labeler({...inputs, defaults: 'labels.shared.yml', files: ['labels.rename.yml']}).labels;
+    expect(labels).toEqual([expect.objectContaining({name: 'renamed', ghaction_status: LabelStatus.Skip})]);
+  });
+
+  test('rejects a local rename matching two different shared labels', async () => {
+    await expect(new Labeler({...inputs, defaults: 'labels.defaults.yml', files: ['labels.ambiguous-rename.yml']}).run()).rejects.toThrow('matches two shared labels');
+  });
+
+  test.each([404, 503])('fails without falling back when defaults return %i', async status => {
+    getContentMock.mockResolvedValueOnce(fileResponse(readLabelsFixture('labels.project.yml'))).mockRejectedValueOnce(Object.assign(new Error('Unavailable'), {status}));
+    await expect(new Labeler({...inputs, defaults: 'org/.github-private:labels.yml'}).run()).rejects.toThrow(status === 404 ? 'org/.github-private' : 'Unavailable');
+    expect(getContentMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('identifies an override with no color to inherit', async () => {
+    await expect(new Labeler({...inputs, defaults: 'labels.project.yml', files: ['labels.override.yml']}).run()).rejects.toThrow('Expected a color for label "shared" in labels.override.yml');
+  });
+
+  test.each(['org:labels.yml', 'org/repo:', 'org/..:labels.yml', './repo:labels.yml', 'https://example.com/labels.yml', '/labels.yml'])('rejects invalid defaults source %s', async defaults => {
+    await expect(new Labeler({...inputs, files: [], defaults}).run()).rejects.toThrow('Expected defaults');
+    expect(getContentMock).not.toHaveBeenCalled();
+  });
+
   test('reconciles all files before deciding what to delete', async () => {
     getRepoLabelsMock.mockResolvedValue(['shared', 'project', 'obsolete'].map(name => ({name, color: 'abcdef'})));
     const labels = await new Labeler({...inputs, files: ['labels.shared.yml', 'labels.project.yml']}).labels;
@@ -213,7 +264,7 @@ describe('configuration loading', () => {
   });
 
   test.each([
-    ['labels.missing-name.yml', 'Expected a non-empty label name in labels.missing-name.yml at entry 2'],
+    ['labels.missing-name.yml', 'Expected a non-empty label name in crazy-max/ghaction-github-labeler:labels.missing-name.yml at entry 2'],
     ['labels.same-file-duplicate.yml', 'Label "Shared" is claimed more than once in labels.same-file-duplicate.yml']
   ])('identifies invalid definitions in %s', async (file, message) => {
     await expect(new Labeler({...inputs, files: ['labels.project.yml', file]}).run()).rejects.toThrow(new Error(message));

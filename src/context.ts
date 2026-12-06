@@ -2,6 +2,7 @@ import * as core from '@actions/core';
 
 export interface Inputs {
   githubToken: string;
+  defaults?: string;
   files: string[];
   skipDelete: boolean;
   dryRun: boolean;
@@ -10,9 +11,11 @@ export interface Inputs {
 
 export async function getInputs(): Promise<Inputs> {
   const files = core.getMultilineInput('files').filter(Boolean);
+  const defaults = core.getInput('defaults');
   return {
     githubToken: core.getInput('github-token'),
-    files: files.length ? files : ['.github/labels.yml'],
+    defaults: defaults,
+    files: files.length || defaults ? files : ['.github/labels.yml'],
     skipDelete: core.getBooleanInput('skip-delete'),
     dryRun: core.getBooleanInput('dry-run'),
     exclude: await getInputList('exclude')

@@ -42,7 +42,7 @@ export class Labeler {
     this.skipDelete = inputs.skipDelete;
     this.exclude = inputs.exclude;
     this.repoLabels = this.getRepoLabels();
-    this.fileLabels = this.loadLabelFiles(inputs.files);
+    this.fileLabels = this.loadLabelFiles(inputs.files, inputs.defaults);
     this.labels = this.computeActionLabels();
   }
 
@@ -198,12 +198,61 @@ export class Labeler {
     });
   }
 
-  private async loadLabelFiles(files: string[]): Promise<Label[]> {
-    const configs = await Promise.all(files.map(file => this.loadLabelsFromYAML(file)));
+  private async loadLabelFiles(files: string[], defaults?: string): Promise<Label[]> {
+    const localRepo = github.context.repo;
+    const configs = await Promise.all(files.map(async file => ({file, labels: await this.loadLabelsFromYAML(file, localRepo, github.context.sha)})));
+
+    if (!defaults) {
+      return this.checkClaims(configs);
+    }
+    this.checkClaims(configs, true);
+
+    const {owner, repo, path} = Labeler.parseDefaults(defaults, localRepo.owner);
+    const file = `${owner}/${repo}:${path}`;
+    const shared = this.checkClaims([{file, labels: await this.loadLabelsFromYAML(path, {owner, repo})}], true);
+    const inherited = new Map(shared.map(label => [label.name, label]));
+    const overrides = configs.map(({file, labels}) => ({
+      file,
+      labels: labels.map(label => {
+        const target = inherited.get(label.name);
+        const source = label.from_name ? inherited.get(label.from_name) : undefined;
+        if (target && source && target !== source) {
+          throw new Error(`Rename in ${file} matches two shared labels: "${label.from_name}" and "${label.name}"`);
+        }
+        const base = target ?? source;
+        if (base) {
+          inherited.delete(base.name);
+        }
+        return {...base, ...label};
+      })
+    }));
+
+    return this.checkClaims([{file, labels: [...inherited.values()]}, ...overrides]);
+  }
+
+  private static parseDefaults(value: string, defaultOwner: string) {
+    const source = value.includes(':') ? value : `${defaultOwner}/.github:${value}`;
+    const match = /^([\w.-]+)\/([\w.-]+):([\s\S]*)$/.exec(source);
+    if (!match) {
+      throw new Error('Expected defaults repository in owner/repo:path format');
+    }
+    const [, owner, repo, path] = match;
+    if ([owner, repo].some(part => part === '.' || part === '..')) {
+      throw new Error('Expected defaults repository in owner/repo:path format');
+    }
+    if (!path || posix.isAbsolute(path) || path.split('/').includes('..') || /[\r\n]/.test(path)) {
+      throw new Error('Expected defaults to contain a repository-relative path');
+    }
+    return {owner, repo, path};
+  }
+
+  private checkClaims(configs: {file: string; labels: Label[]}[], allowMissingColor = false): Label[] {
     const sources = new Map<string, string>();
-    for (const [index, labels] of configs.entries()) {
-      const file = files[index];
+    for (const {file, labels} of configs) {
       for (const label of labels) {
+        if (!allowMissingColor && typeof label.color !== 'string') {
+          throw new Error(`Expected a color for label "${label.name}" in ${file}`);
+        }
         const names = [label.name];
         if (label.from_name && label.from_name.toLowerCase() !== label.name.toLowerCase()) {
           names.push(label.from_name);
@@ -219,19 +268,17 @@ export class Labeler {
         }
       }
     }
-    return configs.flat();
+    return configs.flatMap(config => config.labels);
   }
 
-  private async loadLabelsFromYAML(yamlFile: string): Promise<Label[]> {
-    const {owner, repo} = github.context.repo;
+  private async loadLabelsFromYAML(yamlFile: string, {owner, repo}: {owner: string; repo: string}, ref?: string): Promise<Label[]> {
     const path = posix.normalize(yamlFile);
-    const ref = github.context.sha;
     let response: Awaited<ReturnType<typeof this.octokit.rest.repos.getContent>>;
     try {
       response = await this.octokit.rest.repos.getContent({owner, repo, path, ref});
     } catch (err) {
       if (err.status === 404) {
-        throw new Error(`Cannot find YAML file ${path} in ${owner}/${repo} at ${ref}`, {cause: err});
+        throw new Error(`Cannot find YAML file ${path} in ${owner}/${repo} at ${ref ?? 'the default branch'}`, {cause: err});
       }
       throw err;
     }
@@ -246,10 +293,10 @@ export class Labeler {
     }
     for (const [index, label] of labels.entries()) {
       if (typeof label?.name !== 'string' || !label.name.trim()) {
-        throw new Error(`Expected a non-empty label name in ${path} at entry ${index + 1}`);
+        throw new Error(`Expected a non-empty label name in ${owner}/${repo}:${path} at entry ${index + 1}`);
       }
       if (label.from_name !== undefined && typeof label.from_name !== 'string') {
-        throw new Error(`Expected a string from_name for label "${label.name}" in ${path}`);
+        throw new Error(`Expected a string from_name for label "${label.name}" in ${owner}/${repo}:${path}`);
       }
     }
     return labels;
