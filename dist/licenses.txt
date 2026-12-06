@@ -243,6 +243,37 @@ THE SOFTWARE.
 
 The following npm package may be included in this product:
 
+ - content-type@3.1.1
+
+This package contains the following license:
+
+(The MIT License)
+
+Copyright (c) 2015 Douglas Christopher Wilson
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-----------
+
+The following npm package may be included in this product:
+
  - universal-user-agent@7.0.3
 
 This package contains the following license:
@@ -260,7 +291,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 The following npm packages may be included in this product:
 
  - @actions/http-client@3.0.2
- - @actions/http-client@4.0.0
+ - @actions/http-client@4.0.1
 
 These packages each contain the following license:
 
@@ -288,11 +319,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 -----------
 
-The following npm package may be included in this product:
+The following npm packages may be included in this product:
 
  - @octokit/openapi-types@27.0.0
+ - @octokit/openapi-types@29.0.1
 
-This package contains the following license:
+These packages each contain the following license:
 
 Copyright (c) GitHub 2025 - Licensed as MIT.
 
@@ -306,7 +338,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 The following npm package may be included in this product:
 
- - json-with-bigint@3.5.7
+ - json-with-bigint@3.5.13
 
 This package contains the following license:
 
@@ -336,40 +368,7 @@ SOFTWARE.
 
 The following npm package may be included in this product:
 
- - fast-content-type-parse@3.0.0
-
-This package contains the following license:
-
-MIT License
-
-Copyright (c) 2023 The Fastify Team
-
-The Fastify team members are listed at https://github.com/fastify/fastify#team
-and in the README file.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
------------
-
-The following npm package may be included in this product:
-
- - undici@6.27.0
+ - undici@6.29.2
 
 This package contains the following license:
 
@@ -420,6 +419,7 @@ The following npm packages may be included in this product:
  - @octokit/plugin-paginate-rest@14.0.0
  - @octokit/plugin-rest-endpoint-methods@17.0.0
  - @octokit/types@16.0.0
+ - @octokit/types@18.0.0
 
 These packages each contain the following license:
 
@@ -491,9 +491,9 @@ Agreement.
 
 The following npm packages may be included in this product:
 
- - @octokit/endpoint@11.0.3
- - @octokit/graphql@9.0.3
- - @octokit/request@10.0.8
+ - @octokit/endpoint@11.0.6
+ - @octokit/graphql@9.0.6
+ - @octokit/request@10.0.19
 
 These packages each contain the following license:
 
@@ -524,8 +524,8 @@ THE SOFTWARE.
 The following npm packages may be included in this product:
 
  - @octokit/auth-token@6.0.0
- - @octokit/core@7.0.6
- - @octokit/request-error@7.1.0
+ - @octokit/core@7.0.8
+ - @octokit/request-error@7.1.2
 
 These packages each contain the following license:
 
