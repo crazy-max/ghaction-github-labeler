@@ -6,13 +6,16 @@ describe('files', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    ['', ['.github/labels.yml']],
-    ['shared.yml\r\n  \r\nproject,extra.yml', ['shared.yml', 'project,extra.yml']]
-  ])('parses %j', async (value, expected) => {
-    vi.stubEnv('INPUT_FILES', value as string);
+    ['', '', ['.github/labels.yml']],
+    ['', 'labels.yml', []],
+    ['project.yml', 'labels.yml', ['project.yml']],
+    ['shared.yml\r\n  \r\nproject,extra.yml', '', ['shared.yml', 'project,extra.yml']]
+  ] as const)('parses files %j with defaults %j', async (value, defaults, expected) => {
+    vi.stubEnv('INPUT_FILES', value);
+    vi.stubEnv('INPUT_DEFAULTS', defaults);
     vi.stubEnv('INPUT_SKIP-DELETE', 'false');
     vi.stubEnv('INPUT_DRY-RUN', 'false');
-    expect((await context.getInputs()).files).toEqual(expected);
+    expect(await context.getInputs()).toMatchObject({defaults, files: expected});
   });
 });
 

@@ -1,0 +1,4 @@
+- name: shared
+  description: Project description
+- name: project
+  color: '654321'

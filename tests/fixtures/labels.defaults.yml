@@ -1,0 +1,5 @@
+- name: shared
+  color: abcdef
+  description: Shared description
+- name: inherited
+  color: '123456'

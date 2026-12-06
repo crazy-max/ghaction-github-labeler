@@ -7,9 +7,11 @@ branding:
   icon: 'tag'
 
 inputs:
+  defaults:
+    description: "Label defaults to inherit: path in the owner's .github repository, or owner/repo:path in another repository."
+    required: false
   files:
     description: 'Repository paths to label definition files, one per line'
-    default: '.github/labels.yml'
     required: false
   skip-delete:
     description: 'If enabled, labels will not be deleted if not found in YAML file'

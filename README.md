@@ -79,6 +79,39 @@ a rename source (`from_name`), may be claimed by only one definition. Conflict
 detection ignores case. Conflicts fail the run rather than letting file order
 decide which definition wins.
 
+To share defaults, set `defaults` to a file path in the owner's
+[`.github` repository](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file#creating-a-repository-for-default-files).
+For a workflow in `my-org/project`, this reads `.github/labels.yml`
+from `my-org/.github`:
+
+```yaml
+with:
+  defaults: .github/labels.yml
+```
+
+Use `owner/repo:path` to select another repository:
+
+```yaml
+with:
+  defaults: 'my-org/.github-private:.github/labels.yml'
+  files: .github/project-labels.yml
+```
+
+The first colon separates the repository from the path. If the path contains
+a colon, use the full `owner/repo:path` form.
+
+Defaults come from the selected repository's default branch. Omit `files` to
+use only shared labels. With neither input, the action reads the local
+`.github/labels.yml`. When both are set, a local label with the same name
+(including case) overrides only the fields it supplies. A local rename can
+replace a shared label by its `from_name`. Other name conflicts are errors.
+
+The action never searches for defaults or falls back if a requested file is
+unreadable. For private defaults, supply a `github-token` that can read the
+shared configuration and update labels in the workflow repository. Changes in
+the shared repository do not trigger this workflow; use a schedule or dispatch
+event to pick them up independently of local changes.
+
 Applying the [label configuration below](#yaml-configuration) to a
 [fresh repository](samples/original.yml) will:
 
@@ -126,12 +159,13 @@ looks like:
 
 Following inputs can be used as `step.with` keys
 
-| Name          | Type   | Description                                                                                |
-|---------------|--------|--------------------------------------------------------------------------------------------|
-| `files`       | List   | Repository paths to label definition files, one per line (default `.github/labels.yml`).   |
-| `skip-delete` | Bool   | If enabled, labels will not be deleted if not found in YAML file. (default `false`)        |
-| `dry-run`     | Bool   | If enabled, changes will not be applied. (default `false`)                                 |
-| `exclude`     | List   | Newline delimited list of labels pattern(s)/matcher to exclude                             |
+| Name          | Type   | Description                                                                                                        |
+|---------------|--------|--------------------------------------------------------------------------------------------------------------------|
+| `defaults`    | String | Label defaults to inherit: `path` in the owner's `.github` repository, or `owner/repo:path` in another repository. |
+| `files`       | List   | Local label files, one per line (default `.github/labels.yml` when `defaults` is unset).                           |
+| `skip-delete` | Bool   | If enabled, labels will not be deleted if not found in YAML file. (default `false`)                                |
+| `dry-run`     | Bool   | If enabled, changes will not be applied. (default `false`)                                                         |
+| `exclude`     | List   | Newline delimited list of labels pattern(s)/matcher to exclude                                                     |
 
 ## Contributing
 
