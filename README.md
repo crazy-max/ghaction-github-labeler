@@ -49,7 +49,7 @@ jobs:
     steps:
       -
         name: Run Labeler
-        uses: crazy-max/ghaction-github-labeler@v6
+        uses: crazy-max/ghaction-github-labeler@v7
         with:
           files: .github/labels.yml
           dry-run: ${{ github.event_name == 'pull_request' }}
