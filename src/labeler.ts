@@ -1,4 +1,4 @@
-import * as fs from 'fs';
+import {posix} from 'node:path';
 import {matcher} from 'matcher';
 import * as yaml from 'js-yaml';
 import * as github from '@actions/github';
@@ -42,7 +42,7 @@ export class Labeler {
     this.skipDelete = inputs.skipDelete;
     this.exclude = inputs.exclude;
     this.repoLabels = this.getRepoLabels();
-    this.fileLabels = Labeler.loadLabelsFromYAML(inputs.yamlFile);
+    this.fileLabels = this.loadLabelsFromYAML(inputs.yamlFile);
     this.labels = this.computeActionLabels();
   }
 
@@ -198,22 +198,43 @@ export class Labeler {
     });
   }
 
-  private static async loadLabelsFromYAML(yamlFile: fs.PathLike): Promise<Label[]> {
-    return yaml.load(fs.readFileSync(yamlFile, {encoding: 'utf-8'}), {schema: yaml.FAILSAFE_SCHEMA}) as Promise<Label[]>;
+  private async loadLabelsFromYAML(yamlFile: string): Promise<Label[]> {
+    const {owner, repo} = github.context.repo;
+    const path = posix.normalize(yamlFile);
+    const ref = github.context.sha;
+    let response: Awaited<ReturnType<typeof this.octokit.rest.repos.getContent>>;
+    try {
+      response = await this.octokit.rest.repos.getContent({owner, repo, path, ref});
+    } catch (err) {
+      if (err.status === 404) {
+        throw new Error(`Cannot find YAML file ${path} in ${owner}/${repo} at ${ref}`, {cause: err});
+      }
+      throw err;
+    }
+    const {data} = response;
+    if (Array.isArray(data) || data.type !== 'file' || data.encoding !== 'base64') {
+      throw new Error(`Cannot read ${owner}/${repo}:${path} as a base64-encoded file`);
+    }
+    core.info(`Loading labels from ${owner}/${repo}:${path}`);
+    const labels = yaml.load(Buffer.from(data.content, 'base64').toString(), {schema: yaml.FAILSAFE_SCHEMA});
+    if (!Array.isArray(labels)) {
+      throw new Error(`Expected a list of labels in ${owner}/${repo}:${path}`);
+    }
+    return labels;
   }
 
   private async computeActionLabels(): Promise<Label[]> {
     const labels = Array<Label>();
+    const [repoLabels, fileLabels] = await Promise.all([this.repoLabels, this.fileLabels]);
     let exclusions: string[] = [];
 
     if (this.exclude.length > 0) {
       exclusions = matcher(
-        (await this.repoLabels).map(label => label.name),
+        repoLabels.map(label => label.name),
         this.exclude
       );
     }
 
-    const fileLabels = await this.fileLabels;
     for (const fileLabel of fileLabels) {
       // Allow color hex codes (e.g., '#cccccc') to be set even though GitHub's API requires the # sign not to be present.
       fileLabel.color = this.sanitizeColorString(fileLabel.color);
@@ -287,7 +308,6 @@ export class Labeler {
     }
 
     // Delete
-    const repoLabels = await this.repoLabels;
     for (const repoLabel of repoLabels) {
       if (await this.getFileLabel(repoLabel.name)) {
         continue;

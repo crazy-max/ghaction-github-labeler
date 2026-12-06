@@ -8,7 +8,7 @@ branding:
 
 inputs:
   yaml-file:
-    description: 'Path to YAML file containing labels definitions'
+    description: 'Repository path to YAML file containing labels definitions'
     default: '.github/labels.yml'
     required: false
   skip-delete:

@@ -51,6 +51,10 @@ looks like:
 * `description` can be omit if your want to keep the current one
 * `from_name` allow to rename a label from one currently available on your repository
 
+The action reads the label configuration from the workflow repository at the
+workflow SHA through the GitHub API. Use a repository-relative path with
+forward slashes and a token with `contents: read`. No checkout is required.
+
 ### Workflow
 
 ```yaml
@@ -106,12 +110,12 @@ this will:
 
 Following inputs can be used as `step.with` keys
 
-| Name           | Type   | Description                                                                         |
-|----------------|--------|-------------------------------------------------------------------------------------|
-| `yaml-file`    | String | Path to YAML file containing labels definitions. (default `.github/labels.yml`)     |
-| `skip-delete`  | Bool   | If enabled, labels will not be deleted if not found in YAML file. (default `false`) |
-| `dry-run`      | Bool   | If enabled, changes will not be applied. (default `false`)                          |
-| `exclude`      | List   | Newline delimited list of labels pattern(s)/matcher to exclude                      |
+| Name          | Type   | Description                                                                                |
+|---------------|--------|--------------------------------------------------------------------------------------------|
+| `yaml-file`   | String | Repository path to YAML file containing labels definitions. (default `.github/labels.yml`) |
+| `skip-delete` | Bool   | If enabled, labels will not be deleted if not found in YAML file. (default `false`)        |
+| `dry-run`     | Bool   | If enabled, changes will not be applied. (default `false`)                                 |
+| `exclude`     | List   | Newline delimited list of labels pattern(s)/matcher to exclude                             |
 
 ## Contributing
 
