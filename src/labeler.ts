@@ -42,7 +42,7 @@ export class Labeler {
     this.skipDelete = inputs.skipDelete;
     this.exclude = inputs.exclude;
     this.repoLabels = this.getRepoLabels();
-    this.fileLabels = this.loadLabelsFromYAML(inputs.yamlFile);
+    this.fileLabels = this.loadLabelFiles(inputs.files);
     this.labels = this.computeActionLabels();
   }
 
@@ -198,6 +198,30 @@ export class Labeler {
     });
   }
 
+  private async loadLabelFiles(files: string[]): Promise<Label[]> {
+    const configs = await Promise.all(files.map(file => this.loadLabelsFromYAML(file)));
+    const sources = new Map<string, string>();
+    for (const [index, labels] of configs.entries()) {
+      const file = files[index];
+      for (const label of labels) {
+        const names = [label.name];
+        if (label.from_name && label.from_name.toLowerCase() !== label.name.toLowerCase()) {
+          names.push(label.from_name);
+        }
+        for (const name of names) {
+          const key = name.toLowerCase();
+          const previous = sources.get(key);
+          if (previous !== undefined) {
+            const location = previous === file ? file : `${previous} and ${file}`;
+            throw new Error(`Label "${name}" is claimed more than once in ${location}`);
+          }
+          sources.set(key, file);
+        }
+      }
+    }
+    return configs.flat();
+  }
+
   private async loadLabelsFromYAML(yamlFile: string): Promise<Label[]> {
     const {owner, repo} = github.context.repo;
     const path = posix.normalize(yamlFile);
@@ -219,6 +243,14 @@ export class Labeler {
     const labels = yaml.load(Buffer.from(data.content, 'base64').toString(), {schema: yaml.FAILSAFE_SCHEMA});
     if (!Array.isArray(labels)) {
       throw new Error(`Expected a list of labels in ${owner}/${repo}:${path}`);
+    }
+    for (const [index, label] of labels.entries()) {
+      if (typeof label?.name !== 'string' || !label.name.trim()) {
+        throw new Error(`Expected a non-empty label name in ${path} at entry ${index + 1}`);
+      }
+      if (label.from_name !== undefined && typeof label.from_name !== 'string') {
+        throw new Error(`Expected a string from_name for label "${label.name}" in ${path}`);
+      }
     }
     return labels;
   }

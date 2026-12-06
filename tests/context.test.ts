@@ -1,6 +1,20 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import * as context from '../src/context.js';
+
+describe('files', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['', ['.github/labels.yml']],
+    ['shared.yml\r\n  \r\nproject,extra.yml', ['shared.yml', 'project,extra.yml']]
+  ])('parses %j', async (value, expected) => {
+    vi.stubEnv('INPUT_FILES', value as string);
+    vi.stubEnv('INPUT_SKIP-DELETE', 'false');
+    vi.stubEnv('INPUT_DRY-RUN', 'false');
+    expect((await context.getInputs()).files).toEqual(expected);
+  });
+});
 
 describe('getInputList', () => {
   it('handles single line correctly', async () => {

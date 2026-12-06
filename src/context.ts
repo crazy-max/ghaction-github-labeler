@@ -2,16 +2,17 @@ import * as core from '@actions/core';
 
 export interface Inputs {
   githubToken: string;
-  yamlFile: string;
+  files: string[];
   skipDelete: boolean;
   dryRun: boolean;
   exclude: string[];
 }
 
 export async function getInputs(): Promise<Inputs> {
+  const files = core.getMultilineInput('files').filter(Boolean);
   return {
     githubToken: core.getInput('github-token'),
-    yamlFile: core.getInput('yaml-file') || '.github/labels.yml',
+    files: files.length ? files : ['.github/labels.yml'],
     skipDelete: core.getBooleanInput('skip-delete'),
     dryRun: core.getBooleanInput('dry-run'),
     exclude: await getInputList('exclude')

@@ -19,7 +19,7 @@ function fileResponse(content: string) {
 }
 
 function readLabelsFixture(repoPath: string): string {
-  const fixture = repoPath.split(/[\\/]/).pop();
+  const fixture = path.posix.basename(repoPath);
   return fs.readFileSync(path.join(fixturesDir, fixture), 'utf-8');
 }
 
@@ -39,7 +39,7 @@ const cases = [
     'labels.update.yml',
     {
       githubToken: 'n/a',
-      yamlFile: 'tests/fixtures/labels.update.yml',
+      files: ['tests/fixtures/labels.update.yml'],
       skipDelete: true,
       dryRun: true,
       exclude: []
@@ -58,7 +58,7 @@ const cases = [
     'labels.exclude1.yml',
     {
       githubToken: 'n/a',
-      yamlFile: 'tests/fixtures/labels.exclude1.yml',
+      files: ['tests/fixtures/labels.exclude1.yml'],
       skipDelete: true,
       dryRun: true,
       exclude: ['* d*', '*enhancement', '*fix']
@@ -77,7 +77,7 @@ const cases = [
     'labels.exclude2.yml',
     {
       githubToken: 'n/a',
-      yamlFile: 'tests/fixtures/labels.exclude2.yml',
+      files: ['tests/fixtures/labels.exclude2.yml'],
       skipDelete: true,
       dryRun: true,
       exclude: ['*fix']
@@ -96,7 +96,7 @@ const cases = [
     'labels.hexcodes.yml',
     {
       githubToken: 'n/a',
-      yamlFile: 'tests/fixtures/labels.hexcodes.yml',
+      files: ['tests/fixtures/labels.hexcodes.yml'],
       skipDelete: true,
       dryRun: true,
       exclude: []
@@ -115,7 +115,7 @@ const cases = [
     'labels.failsafe_schema.yml',
     {
       githubToken: 'n/a',
-      yamlFile: 'tests/fixtures/labels.failsafe_schema.yml',
+      files: ['tests/fixtures/labels.failsafe_schema.yml'],
       skipDelete: true,
       dryRun: true,
       exclude: []
@@ -191,38 +191,56 @@ describe('run', () => {
 });
 
 describe('configuration loading', () => {
-  const inputs = {githubToken: 'n/a', yamlFile: 'labels.yml', skipDelete: false, dryRun: false, exclude: []};
+  const inputs = {githubToken: 'n/a', files: ['labels.yml'], skipDelete: false, dryRun: false, exclude: []};
+
+  test('reconciles all files before deciding what to delete', async () => {
+    getRepoLabelsMock.mockResolvedValue(['shared', 'project', 'obsolete'].map(name => ({name, color: 'abcdef'})));
+    const labels = await new Labeler({...inputs, files: ['labels.shared.yml', 'labels.project.yml']}).labels;
+    expect(labels.map(label => [label.name, label.ghaction_status])).toEqual([
+      ['shared', LabelStatus.Skip],
+      ['project', LabelStatus.Skip],
+      ['obsolete', LabelStatus.Delete]
+    ]);
+  });
+
+  test.each(['labels.duplicate.yml', 'labels.rename.yml'])('rejects overlapping definitions: %s', async file => {
+    await expect(new Labeler({...inputs, files: ['labels.shared.yml', file]}).run()).rejects.toThrow(`labels.shared.yml and ${file}`);
+  });
+
+  test('aborts if a later file is missing', async () => {
+    getContentMock.mockImplementationOnce(async ({path}) => fileResponse(readLabelsFixture(path))).mockRejectedValueOnce({status: 404});
+    await expect(new Labeler({...inputs, files: ['labels.shared.yml', 'missing.yml']}).run()).rejects.toThrow('Cannot find YAML file missing.yml');
+  });
+
+  test.each([
+    ['labels.missing-name.yml', 'Expected a non-empty label name in labels.missing-name.yml at entry 2'],
+    ['labels.same-file-duplicate.yml', 'Label "Shared" is claimed more than once in labels.same-file-duplicate.yml']
+  ])('identifies invalid definitions in %s', async (file, message) => {
+    await expect(new Labeler({...inputs, files: ['labels.project.yml', file]}).run()).rejects.toThrow(new Error(message));
+  });
 
   test('rejects a blank config instead of deleting all labels', async () => {
-    getContentMock.mockResolvedValueOnce(fileResponse('# only a comment'));
-    await expect(new Labeler(inputs).run()).rejects.toThrow('input is empty');
+    await expect(new Labeler({...inputs, files: ['labels.blank.yml']}).run()).rejects.toThrow('input is empty');
   });
 
   test('reports missing config without waiting for a slow label listing', async () => {
-    let finishListing: (labels: []) => void;
-    getRepoLabelsMock.mockReturnValue(new Promise(resolve => (finishListing = resolve)));
+    const listing = Promise.withResolvers<[]>();
+    getRepoLabelsMock.mockReturnValue(listing.promise);
     getContentMock.mockRejectedValue({status: 404});
     const labeler = new Labeler({...inputs, exclude: ['keep']});
     try {
       await expect(Promise.all([labeler.printRepoLabels(), labeler.labels])).rejects.toThrow('Cannot find YAML file');
     } finally {
-      finishListing([]);
+      listing.resolve([]);
     }
   });
 
   test('loads labels from the GitHub API when the YAML file is not checked out', async () => {
     getRepoLabelsMock.mockResolvedValueOnce([]);
-    getContentMock.mockResolvedValueOnce(
-      fileResponse(`
-- name: api
-  color: "#123456"
-  description: from api
-`)
-    );
 
     const labeler = new Labeler({
       githubToken: 'n/a',
-      yamlFile: './.github/api-labels.yml',
+      files: ['./.github/api-labels.yml'],
       skipDelete: true,
       dryRun: true,
       exclude: []
