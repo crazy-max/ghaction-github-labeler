@@ -338,7 +338,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 The following npm package may be included in this product:
 
- - json-with-bigint@3.5.13
+ - json-with-bigint@3.5.14
 
 This package contains the following license:
 
