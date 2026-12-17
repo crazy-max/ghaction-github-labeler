@@ -213,7 +213,7 @@ Apache License
 
 The following npm package may be included in this product:
 
- - js-yaml@5.5.0
+ - js-yaml@5.6.0
 
 This package contains the following license:
 
