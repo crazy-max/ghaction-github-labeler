@@ -2172,7 +2172,7 @@ __metadata:
     eslint-plugin-prettier: "npm:5.5.7"
     generate-license-file: "npm:4.2.5"
     globals: "npm:17.15.0"
-    js-yaml: "npm:5.5.0"
+    js-yaml: "npm:5.6.1"
     matcher: "npm:7.0.0"
     prettier: "npm:3.10.2"
     typescript: "npm:6.0.3"
@@ -2412,14 +2412,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"js-yaml@npm:5.5.0":
-  version: 5.5.0
-  resolution: "js-yaml@npm:5.5.0"
+"js-yaml@npm:5.6.1":
+  version: 5.6.1
+  resolution: "js-yaml@npm:5.6.1"
   dependencies:
     argparse: "npm:^3.0.3"
   bin:
     js-yaml: bin/js-yaml.mjs
-  checksum: 10/c01359a4fe69a1c032e9e57d7387a1cbdfbbd45bc69924885a3c9a9a020e066627dc125f7b46f7b929186b5a65471ae5fa478d3f773e35f7ccdf57d32fcf369f
+  checksum: 10/a2d9d8fb61c9d169b998631db10437a71c8825b9ab769ce445b5edb5733223258992e332de2291d35f2d7b59b543a548ebce4e62942ca3c6057d1ca55b41d36f
   languageName: node
   linkType: hard
 
